@@ -14,6 +14,45 @@ volumes:
   minio_data:
   postgres_data:
   spark_checkpoints:
+  airflow_logs:
+
+# Konfigurasi bersama untuk seluruh container Apache Airflow
+x-airflow-common: &airflow-common
+  build: ./airflow
+  image: smartbuilding-airflow:2.10.4
+  networks: [pipeline-net]
+  depends_on:
+    postgres:
+      condition: service_healthy
+    minio:
+      condition: service_healthy
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER:-airflow}:${AIRFLOW_DB_PASSWORD}@postgres:5432/${AIRFLOW_DB_NAME:-airflow}
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    # Kredensial pipeline (menggunakan user non-superuser pipeline_writer)
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: 5432
+    POSTGRES_DB: ${POSTGRES_DB:-smartbuilding}
+    DB_PIPELINE_USER: ${DB_PIPELINE_USER:-pipeline_writer}
+    DB_PIPELINE_PASSWORD: ${DB_PIPELINE_PASSWORD}
+    MINIO_ENDPOINT: http://minio:9000
+    MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+    MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    MINIO_BUCKET_RAW_SENSOR: ${MINIO_BUCKET_RAW_SENSOR:-raw-sensor}
+    MINIO_BUCKET_RAW_WEATHER: ${MINIO_BUCKET_RAW_WEATHER:-raw-weather}
+    WEATHER_CITY: ${WEATHER_CITY:-Malang}
+    WEATHER_LAT: ${WEATHER_LAT:--7.9797}
+    WEATHER_LON: ${WEATHER_LON:-112.6304}
+    FAILURE_WEBHOOK_URL: ${FAILURE_WEBHOOK_URL:-}
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags:ro
+    - ./spark/jobs:/opt/spark/jobs:ro
+    - airflow_logs:/opt/airflow/logs
 
 services:
   # ===================================================================
@@ -305,3 +344,60 @@ services:
       - --driver-memory
       - 768m
       - /opt/spark/jobs/batch_daily_summary.py
+
+  # ===================================================================
+  # TAHAP 5: WORKFLOW ORCHESTRATION (Apache Airflow 2.10, LocalExecutor)
+  # ===================================================================
+
+  # Migrasi database Airflow & membuat user admin satu kali saat start
+  airflow-init:
+    <<: *airflow-common
+    container_name: airflow-init
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate
+        airflow users create \
+          --username "${AIRFLOW_ADMIN_USER:-admin}" \
+          --password "${AIRFLOW_ADMIN_PASSWORD}" \
+          --firstname Admin \
+          --lastname SmartBuilding \
+          --role Admin \
+          --email admin@smartbuilding.local || true
+        echo "Airflow init selesai."
+    restart: "no"
+
+  # Web UI Airflow (http://localhost:8080)
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: airflow-webserver
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    command: webserver --workers 2
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # Scheduler Airflow — menjadwalkan & mengeksekusi DAG
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: airflow-scheduler
+    restart: unless-stopped
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    command: scheduler
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname \"$${HOSTNAME}\""]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 30s

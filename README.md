@@ -30,6 +30,7 @@ docker compose ps
 
 | Layanan | Alamat | Keterangan |
 |---|---|---|
+| Apache Airflow UI | http://localhost:8080 | Orkestrasi DAG batch; login dengan `AIRFLOW_ADMIN_USER` / `AIRFLOW_ADMIN_PASSWORD` dari `.env` |
 | Kafka UI | http://localhost:8085 | Login dengan `KAFKA_UI_USER` / `KAFKA_UI_PASSWORD` dari `.env` |
 | MinIO Console (Data Lake) | http://localhost:9001 | Login dengan `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` dari `.env` |
 | Adminer (PostgreSQL UI) | http://localhost:8086 | Server `postgres`, DB `smartbuilding`, login user dari `.env` |
@@ -52,6 +53,12 @@ docker compose ps
 │       ├── streaming_pipeline.py  # Spark Structured Streaming (ETL, DQ, window 1m, alert)
 │       ├── fetch_weather_batch.py # Batch ingestion Open-Meteo REST API -> MinIO & Postgres
 │       └── batch_daily_summary.py # Spark Batch: MinIO raw -> agregasi harian + cuaca
+├── airflow/
+│   ├── Dockerfile           # Apache Airflow 2.10.4 + Spark 3.5.3 runtime
+│   └── dags/
+│       ├── callbacks.py                   # notifikasi kegagalan/keberhasilan (DB, log, webhook)
+│       ├── smartbuilding_batch_dag.py     # DAG utama (@hourly, 5 task, retry 2x)
+│       └── smartbuilding_failure_demo_dag.py # DAG uji retry otomatis & notifikasi gagal
 └── postgres/
     └── init/
         ├── 01_schema.sql    # skema tabel (dimensi, clean, quarantine, agregasi)

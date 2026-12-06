@@ -1,0 +1,4 @@
+pyspark==3.5.3
+boto3==1.35.76
+psycopg2-binary==2.9.10
+requests==2.32.3

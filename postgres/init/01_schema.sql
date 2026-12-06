@@ -190,7 +190,24 @@ CREATE INDEX IF NOT EXISTS idx_dq_metrics_time
     ON data_quality_metrics (measured_at DESC);
 
 -- ---------------------------------------------------------------------
--- 9. View Bantu: Pembacaan Terakhir Tiap Sensor
+-- 9. Notifikasi Orkestrasi Pipeline (Airflow Failure / Success Audit)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS pipeline_notifications (
+    notification_id  BIGSERIAL PRIMARY KEY,
+    notified_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    dag_id           VARCHAR(100) NOT NULL,
+    task_id          VARCHAR(100) NOT NULL,
+    run_id           VARCHAR(150) NOT NULL,
+    event_type       VARCHAR(30) NOT NULL,
+    severity         VARCHAR(20) NOT NULL,
+    message          TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_notifications_time
+    ON pipeline_notifications (notified_at DESC);
+
+-- ---------------------------------------------------------------------
+-- 10. View Bantu: Pembacaan Terakhir Tiap Sensor
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_latest_sensor_status AS
 SELECT DISTINCT ON (d.sensor_id)
