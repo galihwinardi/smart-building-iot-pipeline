@@ -1,0 +1,4 @@
+psycopg2-binary==2.9.10
+prometheus-client==0.21.0
+requests==2.32.3
+boto3==1.35.76

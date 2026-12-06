@@ -33,6 +33,8 @@ docker compose ps
 | Kafka UI | http://localhost:8085 | Login dengan `KAFKA_UI_USER` / `KAFKA_UI_PASSWORD` dari `.env` |
 | MinIO Console (Data Lake) | http://localhost:9001 | Login dengan `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` dari `.env` |
 | Adminer (PostgreSQL UI) | http://localhost:8086 | Server `postgres`, DB `smartbuilding`, login user dari `.env` |
+| Spark Web UI | http://localhost:4040 | Memantau eksekusi Spark Structured Streaming |
+| Spark Metrics (Prometheus) | http://localhost:8001/metrics | Metrik throughput, latency, dan skor Data Quality |
 | Kafka (dari laptop) | `localhost:9094` | Untuk debugging |
 | PostgreSQL (dari laptop) | `localhost:5432` | Untuk debugging / SQL client |
 
@@ -44,6 +46,10 @@ docker compose ps
 ├── .env.example             # template konfigurasi (tanpa password asli)
 ├── simulator/               # simulator sensor IoT -> Kafka
 ├── raw_archiver/            # consumer Kafka -> MinIO (raw JSONL)
+├── spark/
+│   ├── Dockerfile           # image Spark 3.5.3 + JAR Kafka, JDBC, Hadoop-AWS (offline)
+│   └── jobs/
+│       └── streaming_pipeline.py  # Spark Structured Streaming (ETL, DQ, window 1m, alert)
 └── postgres/
     └── init/
         ├── 01_schema.sql    # skema tabel (dimensi, clean, quarantine, agregasi)

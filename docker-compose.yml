@@ -13,6 +13,7 @@ volumes:
   kafka_data:
   minio_data:
   postgres_data:
+  spark_checkpoints:
 
 services:
   # ===================================================================
@@ -225,3 +226,45 @@ services:
         condition: service_healthy
     environment:
       ADMINER_DEFAULT_SERVER: postgres
+
+  # ===================================================================
+  # TAHAP 3: STREAM PROCESSING & DATA QUALITY (Apache Spark)
+  # ===================================================================
+
+  # Spark Structured Streaming — validasi DQ, quarantine, windowing 1m, alert
+  spark-streaming:
+    build: ./spark
+    image: smartbuilding-spark:3.5.3
+    container_name: spark-streaming
+    hostname: spark-streaming
+    restart: unless-stopped
+    networks: [pipeline-net]
+    ports:
+      - "127.0.0.1:4040:4040"   # Spark Web UI (http://localhost:4040)
+      - "127.0.0.1:8001:8000"   # Prometheus metrics (http://localhost:8001/metrics)
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC_RAW: ${KAFKA_TOPIC_RAW:-sensor.raw}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-smartbuilding}
+      DB_PIPELINE_USER: ${DB_PIPELINE_USER:-pipeline_writer}
+      DB_PIPELINE_PASSWORD: ${DB_PIPELINE_PASSWORD}
+      SPARK_CHECKPOINT_DIR: /opt/spark/checkpoints
+      SPARK_METRICS_PORT: 8000
+      ALERT_COOLDOWN_SECONDS: 60
+    volumes:
+      - ./spark/jobs:/opt/spark/jobs:ro
+      - spark_checkpoints:/opt/spark/checkpoints
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - local[2]
+      - --driver-memory
+      - 768m
+      - /opt/spark/jobs/streaming_pipeline.py
