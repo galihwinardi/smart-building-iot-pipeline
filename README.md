@@ -49,7 +49,9 @@ docker compose ps
 ├── spark/
 │   ├── Dockerfile           # image Spark 3.5.3 + JAR Kafka, JDBC, Hadoop-AWS (offline)
 │   └── jobs/
-│       └── streaming_pipeline.py  # Spark Structured Streaming (ETL, DQ, window 1m, alert)
+│       ├── streaming_pipeline.py  # Spark Structured Streaming (ETL, DQ, window 1m, alert)
+│       ├── fetch_weather_batch.py # Batch ingestion Open-Meteo REST API -> MinIO & Postgres
+│       └── batch_daily_summary.py # Spark Batch: MinIO raw -> agregasi harian + cuaca
 └── postgres/
     └── init/
         ├── 01_schema.sql    # skema tabel (dimensi, clean, quarantine, agregasi)
