@@ -31,16 +31,45 @@ docker compose ps
 | Layanan | Alamat | Keterangan |
 |---|---|---|
 | Kafka UI | http://localhost:8085 | Login dengan `KAFKA_UI_USER` / `KAFKA_UI_PASSWORD` dari `.env` |
+| MinIO Console (Data Lake) | http://localhost:9001 | Login dengan `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` dari `.env` |
+| Adminer (PostgreSQL UI) | http://localhost:8086 | Server `postgres`, DB `smartbuilding`, login user dari `.env` |
 | Kafka (dari laptop) | `localhost:9094` | Untuk debugging |
+| PostgreSQL (dari laptop) | `localhost:5432` | Untuk debugging / SQL client |
 
 ## Struktur Repository
 
 ```
 .
-├── docker-compose.yml     # definisi seluruh layanan
-├── .env.example           # template konfigurasi (tanpa password asli)
-└── simulator/             # simulator sensor IoT -> Kafka
+├── docker-compose.yml       # definisi seluruh layanan
+├── .env.example             # template konfigurasi (tanpa password asli)
+├── simulator/               # simulator sensor IoT -> Kafka
+├── raw_archiver/            # consumer Kafka -> MinIO (raw JSONL)
+└── postgres/
+    └── init/
+        ├── 01_schema.sql    # skema tabel (dimensi, clean, quarantine, agregasi)
+        └── 02_roles.sh      # RBAC: pipeline_writer & dashboard_reader (read-only)
 ```
+
+## Arsitektur Penyimpanan (Data Modeling & Storage)
+
+Penyimpanan dibagi menjadi dua lapisan terpisah:
+
+1. **Data Mentah (Raw / Bronze Layer) — MinIO (S3-compatible Object Storage)**
+   - Bucket `raw-sensor`: menyimpan seluruh pesan dari Kafka apa adanya (termasuk data kotor) dalam format JSON Lines (`.jsonl`), dipartisi per tanggal dan jam (`dt=YYYY-MM-DD/hr=HH/`).
+   - Bucket `raw-weather`: menyimpan respons mentah cuaca dari Open-Meteo REST API (Tahap 4).
+   - Alasan pemilihan: cocok untuk data semi-terstruktur bervolume besar, murah, mudah dipartisi untuk dibaca ulang oleh Spark Batch.
+
+2. **Data Olahan (Silver & Gold Layer) — PostgreSQL 16**
+   - Menggunakan rancangan *Star Schema*:
+     - `dim_sensors`: tabel dimensi 20 sensor & ambang batas tiap jenis ruangan.
+     - `sensor_readings_clean`: data sensor bersih hasil validasi & deduplikasi.
+     - `sensor_quarantine`: data kotor yang ditolak beserta alasannya (audit Data Quality).
+     - `sensor_window_1m` & `sensor_alerts`: hasil agregasi window 1 menit & peringatan real-time.
+     - `weather_hourly` & `daily_room_summary`: data cuaca & rekap harian dari Spark Batch.
+     - `data_quality_metrics`: metrik skor kualitas data dari waktu ke waktu.
+   - **Kontrol Akses (RBAC / Least Privilege)**:
+     - `pipeline_writer`: hanya boleh baca/tulis tabel data (bukan superuser).
+     - `dashboard_reader`: hanya boleh `SELECT` (read-only) untuk Grafana.
 
 ## Sumber Data
 

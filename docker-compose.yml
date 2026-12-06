@@ -11,11 +11,15 @@ networks:
 
 volumes:
   kafka_data:
+  minio_data:
+  postgres_data:
 
 services:
-  # -------------------------------------------------------------------
+  # ===================================================================
+  # TAHAP 1: INGESTION (Apache Kafka + Simulator)
+  # ===================================================================
+
   # Apache Kafka (message broker) — mode KRaft, 1 node, tanpa Zookeeper
-  # -------------------------------------------------------------------
   kafka:
     image: apache/kafka:3.9.0
     container_name: kafka
@@ -52,9 +56,7 @@ services:
       retries: 10
       start_period: 20s
 
-  # -------------------------------------------------------------------
   # Membuat topic Kafka satu kali saat start, lalu berhenti
-  # -------------------------------------------------------------------
   kafka-init:
     image: apache/kafka:3.9.0
     container_name: kafka-init
@@ -71,9 +73,7 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
     restart: "no"
 
-  # -------------------------------------------------------------------
   # Kafka UI — melihat isi Kafka lewat browser (http://localhost:8085)
-  # -------------------------------------------------------------------
   kafka-ui:
     image: ghcr.io/kafbat/kafka-ui:latest
     container_name: kafka-ui
@@ -91,9 +91,7 @@ services:
       SPRING_SECURITY_USER_NAME: ${KAFKA_UI_USER}
       SPRING_SECURITY_USER_PASSWORD: ${KAFKA_UI_PASSWORD}
 
-  # -------------------------------------------------------------------
   # Simulator sensor IoT (sumber data streaming)
-  # -------------------------------------------------------------------
   simulator:
     build: ./simulator
     container_name: simulator
@@ -112,3 +110,118 @@ services:
       SIM_P_DUPLICATE: ${SIM_P_DUPLICATE:-0.02}
       SIM_P_INVALID: ${SIM_P_INVALID:-0.02}
       SIM_P_BAD_FORMAT: ${SIM_P_BAD_FORMAT:-0.01}
+
+  # ===================================================================
+  # TAHAP 2: STORAGE (MinIO Data Lake + PostgreSQL Data Warehouse)
+  # ===================================================================
+
+  # MinIO — Object Storage S3-compatible untuk Data Mentah (Bronze Layer)
+  minio:
+    image: pgsty/minio:latest
+    container_name: minio
+    hostname: minio
+    restart: unless-stopped
+    networks: [pipeline-net]
+    ports:
+      - "127.0.0.1:9000:9000"   # S3 API
+      - "127.0.0.1:9001:9001"   # Web Console (http://localhost:9001)
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Membuat bucket MinIO satu kali saat start, lalu berhenti
+  minio-init:
+    image: pgsty/mc:latest
+    container_name: minio-init
+    networks: [pipeline-net]
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET_RAW_SENSOR: ${MINIO_BUCKET_RAW_SENSOR:-raw-sensor}
+      MINIO_BUCKET_RAW_WEATHER: ${MINIO_BUCKET_RAW_WEATHER:-raw-weather}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "local/$MINIO_BUCKET_RAW_SENSOR"
+        mc mb --ignore-existing "local/$MINIO_BUCKET_RAW_WEATHER"
+        echo "Daftar bucket MinIO:"
+        mc ls local
+    restart: "no"
+
+  # Raw Archiver — menyalin pesan mentah dari Kafka ke MinIO (Bronze Layer)
+  raw-archiver:
+    build: ./raw_archiver
+    container_name: raw-archiver
+    restart: unless-stopped
+    networks: [pipeline-net]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC_RAW: ${KAFKA_TOPIC_RAW:-sensor.raw}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET_RAW_SENSOR: ${MINIO_BUCKET_RAW_SENSOR:-raw-sensor}
+      ARCHIVER_FLUSH_MAX_RECORDS: ${ARCHIVER_FLUSH_MAX_RECORDS:-200}
+      ARCHIVER_FLUSH_INTERVAL_SEC: ${ARCHIVER_FLUSH_INTERVAL_SEC:-30}
+
+  # PostgreSQL 16 — Penyimpanan Data Olahan (Silver & Gold Layer) + RBAC
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    hostname: postgres
+    restart: unless-stopped
+    networks: [pipeline-net]
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smartbuilding}
+      POSTGRES_USER: ${POSTGRES_USER:-sb_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_PIPELINE_USER: ${DB_PIPELINE_USER:-pipeline_writer}
+      DB_PIPELINE_PASSWORD: ${DB_PIPELINE_PASSWORD}
+      DB_READER_USER: ${DB_READER_USER:-dashboard_reader}
+      DB_READER_PASSWORD: ${DB_READER_PASSWORD}
+      AIRFLOW_DB_NAME: ${AIRFLOW_DB_NAME:-airflow}
+      AIRFLOW_DB_USER: ${AIRFLOW_DB_USER:-airflow}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sb_admin} -d ${POSTGRES_DB:-smartbuilding}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Adminer — melihat tabel & query PostgreSQL lewat browser (http://localhost:8086)
+  adminer:
+    image: adminer:4.8.1
+    container_name: adminer
+    restart: unless-stopped
+    networks: [pipeline-net]
+    ports:
+      - "127.0.0.1:8086:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
