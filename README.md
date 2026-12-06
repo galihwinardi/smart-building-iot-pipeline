@@ -30,6 +30,8 @@ docker compose ps
 
 | Layanan | Alamat | Keterangan |
 |---|---|---|
+| Grafana (Dashboard) | http://localhost:3000 | 2 dashboard auto-provisioned; login `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` dari `.env` |
+| Prometheus (Monitoring) | http://localhost:9090 | Metrik Spark Streaming, PostgreSQL, MinIO |
 | Apache Airflow UI | http://localhost:8080 | Orkestrasi DAG batch; login dengan `AIRFLOW_ADMIN_USER` / `AIRFLOW_ADMIN_PASSWORD` dari `.env` |
 | Kafka UI | http://localhost:8085 | Login dengan `KAFKA_UI_USER` / `KAFKA_UI_PASSWORD` dari `.env` |
 | MinIO Console (Data Lake) | http://localhost:9001 | Login dengan `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` dari `.env` |
@@ -59,6 +61,11 @@ docker compose ps
 │       ├── callbacks.py                   # notifikasi kegagalan/keberhasilan (DB, log, webhook)
 │       ├── smartbuilding_batch_dag.py     # DAG utama (@hourly, 5 task, retry 2x)
 │       └── smartbuilding_failure_demo_dag.py # DAG uji retry otomatis & notifikasi gagal
+├── prometheus/
+│   └── prometheus.yml       # konfigurasi scrape Spark, PostgreSQL, MinIO
+├── grafana/
+│   ├── provisioning/        # auto-provisioning datasource (read-only) & folder dashboard
+│   └── dashboards/          # 2 dashboard siap pakai (Analytics & Pipeline Monitoring)
 └── postgres/
     └── init/
         ├── 01_schema.sql    # skema tabel (dimensi, clean, quarantine, agregasi)

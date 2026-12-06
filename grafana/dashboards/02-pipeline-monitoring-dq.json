@@ -1,0 +1,246 @@
+{
+  "uid": "pipeline-monitoring-dq",
+  "title": "02 - Pipeline Monitoring, Data Quality & Orchestration",
+  "tags": ["smartbuilding", "monitoring", "prometheus", "data-quality"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Spark Streaming Status",
+      "datasource": { "type": "prometheus", "uid": "prom-smartbuilding" },
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+        }
+      },
+      "targets": [{ "refId": "A", "expr": "up{job=\"spark-streaming\"}" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "PostgreSQL Status",
+      "datasource": { "type": "prometheus", "uid": "prom-smartbuilding" },
+      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+        }
+      },
+      "targets": [{ "refId": "A", "expr": "pg_up" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "MinIO Data Lake Status",
+      "datasource": { "type": "prometheus", "uid": "prom-smartbuilding" },
+      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+        }
+      },
+      "targets": [{ "refId": "A", "expr": "up{job=\"minio\"}" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Throughput Streaming (msg/s)",
+      "datasource": { "type": "prometheus", "uid": "prom-smartbuilding" },
+      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": 2,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }
+        }
+      },
+      "targets": [{ "refId": "A", "expr": "sum(rate(pipeline_streaming_records_total[2m]))" }]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Latency Micro-Batch ETL",
+      "datasource": { "type": "prometheus", "uid": "prom-smartbuilding" },
+      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 2 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        }
+      },
+      "targets": [{ "refId": "A", "expr": "pipeline_streaming_batch_latency_seconds{query=\"etl\"}" }]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Total Data Dikarantina",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 20, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "orange", "value": null }] }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS total_quarantine FROM sensor_quarantine;"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Streaming Throughput per Status Validasi (msg/detik — Prometheus)",
+      "datasource": { "type": "prometheus", "uid": "prom-smartbuilding" },
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": { "lineWidth": 2, "fillOpacity": 12 }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(pipeline_streaming_records_total[2m])",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Processing Latency Spark Streaming (ETL vs Window 1m — detik)",
+      "datasource": { "type": "prometheus", "uid": "prom-smartbuilding" },
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": { "lineWidth": 2, "fillOpacity": 10 }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pipeline_streaming_batch_latency_seconds",
+          "legendFormat": "query={{query}}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "piechart",
+      "title": "Komposisi Data Kotor di Quarantine (Sebelum vs Sesudah Cleaning)",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 0, "y": 12, "w": 8, "h": 8 },
+      "options": {
+        "pieType": "donut",
+        "legend": { "displayMode": "table", "placement": "right", "values": ["value", "percent"] }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT rejection_reason, COUNT(*) AS jumlah FROM sensor_quarantine GROUP BY rejection_reason ORDER BY jumlah DESC;"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Tren Skor Kualitas Data (%) — Streaming & Batch",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 8, "y": 12, "w": 8, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 80,
+          "max": 100,
+          "custom": { "lineWidth": 2, "fillOpacity": 10 }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT measured_at AS time, pipeline_stage AS metric, quality_score_pct AS value FROM data_quality_metrics WHERE $__timeFilter(measured_at) ORDER BY 1;"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Resource Utilization — PostgreSQL DB Size & Active Connections",
+      "datasource": { "type": "prometheus", "uid": "prom-smartbuilding" },
+      "gridPos": { "x": 16, "y": 12, "w": 8, "h": 8 },
+      "fieldConfig": {
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "DB Size (smartbuilding)" },
+            "properties": [{ "id": "unit", "value": "bytes" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Active Connections" },
+            "properties": [{ "id": "custom.axisPlacement", "value": "right" }]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pg_database_size_bytes{datname=\"smartbuilding\"}",
+          "legendFormat": "DB Size (smartbuilding)"
+        },
+        {
+          "refId": "B",
+          "expr": "pg_stat_database_numbackends{datname=\"smartbuilding\"}",
+          "legendFormat": "Active Connections"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Riwayat Eksekusi & Notifikasi Kegagalan Airflow (pipeline_notifications)",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 0, "y": 20, "w": 24, "h": 7 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT notified_at AS waktu, dag_id, task_id, event_type, severity, message FROM pipeline_notifications ORDER BY notified_at DESC LIMIT 20;"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+# =====================================================================
+# Prometheus Configuration — Smart Building Data Pipeline Monitoring
+# Mengumpulkan metrik dari Spark Streaming, PostgreSQL, MinIO, dan
+# Prometheus sendiri setiap 10 detik.
+# =====================================================================
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "spark-streaming"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["spark-streaming:8000"]
+
+  - job_name: "postgres"
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+
+  - job_name: "minio"
+    metrics_path: /minio/v2/metrics/cluster
+    static_configs:
+      - targets: ["minio:9000"]

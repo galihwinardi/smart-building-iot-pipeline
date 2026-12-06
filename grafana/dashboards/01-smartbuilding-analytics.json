@@ -1,0 +1,296 @@
+{
+  "uid": "smartbuilding-analytics",
+  "title": "01 - Smart Building IoT Analytics (Data Serving)",
+  "tags": ["smartbuilding", "iot", "analytics"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total Data Bersih (Silver)",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS total_clean FROM sensor_readings_clean;"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Rata-Rata Suhu Gedung",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 2,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 27 },
+              { "color": "red", "value": 29 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ROUND(AVG(temperature_c)::numeric, 2) AS avg_temp FROM v_latest_sensor_status;"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Suhu Luar Malang (Open-Meteo)",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "light-blue", "value": null }] }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT outdoor_temp_c FROM weather_hourly WHERE weather_time <= NOW() ORDER BY weather_time DESC LIMIT 1;"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Total Energi Hari Ini (Batch)",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 2,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }] }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(ROUND(SUM(estimated_energy_kwh)::numeric, 2), 0) AS total_kwh FROM daily_room_summary WHERE summary_date = (SELECT MAX(summary_date) FROM daily_room_summary);"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Total Alert Real-Time",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 },
+              { "color": "red", "value": 50 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS total_alerts FROM sensor_alerts;"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Skor Kualitas Data Terakhir",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 20, "y": 0, "w": 4, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 85 },
+              { "color": "green", "value": 90 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT quality_score_pct FROM data_quality_metrics ORDER BY measured_at DESC LIMIT 1;"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Tren Suhu per Jenis Ruangan (Window 1 Menit — Spark Streaming)",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": { "lineWidth": 2, "fillOpacity": 10 }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT w.window_start AS time, d.room_type AS metric, ROUND(AVG(w.avg_temp_c)::numeric, 2) AS value FROM sensor_window_1m w JOIN dim_sensors d ON w.sensor_id = d.sensor_id WHERE $__timeFilter(w.window_start) GROUP BY 1, 2 ORDER BY 1;"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Tren Konsumsi Daya Listrik per Jenis Ruangan (Watt — Window 1 Menit)",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "custom": { "lineWidth": 2, "fillOpacity": 12 }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT w.window_start AS time, d.room_type AS metric, ROUND(AVG(w.avg_power_watt)::numeric, 1) AS value FROM sensor_window_1m w JOIN dim_sensors d ON w.sensor_id = d.sensor_id WHERE $__timeFilter(w.window_start) GROUP BY 1, 2 ORDER BY 1;"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "barchart",
+      "title": "Rekap Energi Harian (kWh) per Ruangan — Spark Batch",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": { "unit": "kwatth" }
+      },
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT d.room_id || ' (' || d.room_type || ')' AS ruangan, s.estimated_energy_kwh AS energi_kwh FROM daily_room_summary s JOIN dim_sensors d ON s.sensor_id = d.sensor_id WHERE s.summary_date = (SELECT MAX(summary_date) FROM daily_room_summary) ORDER BY s.estimated_energy_kwh DESC LIMIT 10;"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Cuaca Luar Ruangan Malang (Open-Meteo REST API)",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "lineWidth": 2, "fillOpacity": 10 }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "suhu_luar_c" },
+            "properties": [{ "id": "unit", "value": "celsius" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "kelembapan_luar_pct" },
+            "properties": [
+              { "id": "unit", "value": "percent" },
+              { "id": "custom.axisPlacement", "value": "right" }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT weather_time AS time, outdoor_temp_c AS suhu_luar_c, outdoor_humidity_pct AS kelembapan_luar_pct FROM weather_hourly ORDER BY weather_time;"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Peringatan Real-Time Terbaru (sensor_alerts)",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 0, "y": 20, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT a.alert_time AS waktu, d.room_id AS ruang, d.room_type AS tipe, a.alert_type AS jenis_alert, a.severity, ROUND(a.metric_value::numeric, 2) AS nilai, a.message AS pesan FROM sensor_alerts a JOIN dim_sensors d ON a.sensor_id = d.sensor_id ORDER BY a.alert_time DESC LIMIT 25;"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Perbandingan Suhu Indoor vs Outdoor & Status Terkini 20 Ruangan",
+      "datasource": { "type": "postgres", "uid": "pg-smartbuilding" },
+      "gridPos": { "x": 12, "y": 20, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT v.room_id AS ruang, v.floor AS lantai, v.room_type AS tipe, ROUND(v.temperature_c::numeric, 2) AS suhu_now_c, ROUND(v.humidity_pct::numeric, 1) AS rh_pct, ROUND(v.co2_ppm::numeric, 0) AS co2_ppm, ROUND(v.power_watt::numeric, 0) AS daya_w, s.temp_diff_indoor_outdoor AS selisih_vs_luar_c FROM v_latest_sensor_status v LEFT JOIN daily_room_summary s ON v.sensor_id = s.sensor_id AND s.summary_date = (SELECT MAX(summary_date) FROM daily_room_summary) ORDER BY v.floor, v.room_id;"
+        }
+      ]
+    }
+  ]
+}

@@ -15,6 +15,8 @@ volumes:
   postgres_data:
   spark_checkpoints:
   airflow_logs:
+  prometheus_data:
+  grafana_data:
 
 # Konfigurasi bersama untuk seluruh container Apache Airflow
 x-airflow-common: &airflow-common
@@ -168,6 +170,7 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_PROMETHEUS_AUTH_TYPE: public
     command: server /data --console-address ":9001"
     volumes:
       - minio_data:/data
@@ -189,6 +192,7 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_PROMETHEUS_AUTH_TYPE: public
       MINIO_BUCKET_RAW_SENSOR: ${MINIO_BUCKET_RAW_SENSOR:-raw-sensor}
       MINIO_BUCKET_RAW_WEATHER: ${MINIO_BUCKET_RAW_WEATHER:-raw-weather}
     entrypoint: ["/bin/sh", "-c"]
@@ -401,3 +405,62 @@ services:
       timeout: 15s
       retries: 5
       start_period: 30s
+
+  # ===================================================================
+  # TAHAP 6 & 7: VISUALIZATION (Grafana) & MONITORING (Prometheus)
+  # ===================================================================
+
+  # Postgres Exporter — menyediakan metrik PostgreSQL untuk Prometheus
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    container_name: postgres-exporter
+    restart: unless-stopped
+    networks: [pipeline-net]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-smartbuilding}?sslmode=disable
+      DATA_SOURCE_USER: ${DB_READER_USER:-dashboard_reader}
+      DATA_SOURCE_PASS: ${DB_READER_PASSWORD}
+
+  # Prometheus — mengumpulkan metrik Spark, PostgreSQL & MinIO (http://localhost:9090)
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus
+    restart: unless-stopped
+    networks: [pipeline-net]
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+
+  # Grafana — Dashboard Analitik & Monitoring (http://localhost:3000)
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: grafana
+    restart: unless-stopped
+    networks: [pipeline-net]
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      POSTGRES_DB: ${POSTGRES_DB:-smartbuilding}
+      DB_READER_USER: ${DB_READER_USER:-dashboard_reader}
+      DB_READER_PASSWORD: ${DB_READER_PASSWORD}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
