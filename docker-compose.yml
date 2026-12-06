@@ -1,0 +1,114 @@
+# =====================================================================
+# Smart Building IoT — End-to-End Data Engineering Pipeline
+# Jalankan semua layanan:   docker compose up -d
+# Hentikan semua layanan:   docker compose down
+# =====================================================================
+name: smartbuilding
+
+networks:
+  pipeline-net:
+    name: smartbuilding-net
+
+volumes:
+  kafka_data:
+
+services:
+  # -------------------------------------------------------------------
+  # Apache Kafka (message broker) — mode KRaft, 1 node, tanpa Zookeeper
+  # -------------------------------------------------------------------
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: kafka
+    hostname: kafka
+    restart: unless-stopped
+    networks: [pipeline-net]
+    ports:
+      # Hanya bisa diakses dari laptop sendiri (127.0.0.1), bukan dari jaringan luar
+      - "127.0.0.1:9094:9094"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      # INTERNAL = komunikasi antar-container, EXTERNAL = dari laptop (debug)
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"   # topic dibuat eksplisit oleh kafka-init
+      KAFKA_LOG_RETENTION_HOURS: 72              # data di Kafka disimpan 3 hari
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  # -------------------------------------------------------------------
+  # Membuat topic Kafka satu kali saat start, lalu berhenti
+  # -------------------------------------------------------------------
+  kafka-init:
+    image: apache/kafka:3.9.0
+    container_name: kafka-init
+    networks: [pipeline-net]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+          --topic ${KAFKA_TOPIC_RAW:-sensor.raw} --partitions 3 --replication-factor 1
+        echo "Daftar topic:"
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
+    restart: "no"
+
+  # -------------------------------------------------------------------
+  # Kafka UI — melihat isi Kafka lewat browser (http://localhost:8085)
+  # -------------------------------------------------------------------
+  kafka-ui:
+    image: ghcr.io/kafbat/kafka-ui:latest
+    container_name: kafka-ui
+    restart: unless-stopped
+    networks: [pipeline-net]
+    ports:
+      - "127.0.0.1:8085:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_CLUSTERS_0_NAME: smartbuilding
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      AUTH_TYPE: LOGIN_FORM
+      SPRING_SECURITY_USER_NAME: ${KAFKA_UI_USER}
+      SPRING_SECURITY_USER_PASSWORD: ${KAFKA_UI_PASSWORD}
+
+  # -------------------------------------------------------------------
+  # Simulator sensor IoT (sumber data streaming)
+  # -------------------------------------------------------------------
+  simulator:
+    build: ./simulator
+    container_name: simulator
+    restart: unless-stopped
+    networks: [pipeline-net]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC_RAW: ${KAFKA_TOPIC_RAW:-sensor.raw}
+      SIM_INTERVAL_SECONDS: ${SIM_INTERVAL_SECONDS:-2}
+      SIM_FLOORS: ${SIM_FLOORS:-4}
+      SIM_ROOMS_PER_FLOOR: ${SIM_ROOMS_PER_FLOOR:-5}
+      SIM_P_MISSING: ${SIM_P_MISSING:-0.03}
+      SIM_P_DUPLICATE: ${SIM_P_DUPLICATE:-0.02}
+      SIM_P_INVALID: ${SIM_P_INVALID:-0.02}
+      SIM_P_BAD_FORMAT: ${SIM_P_BAD_FORMAT:-0.01}

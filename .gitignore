@@ -1,0 +1,19 @@
+# Rahasia (password, key) — JANGAN pernah di-commit
+.env
+
+# Dokumen lokal
+*.pdf
+*.pptx
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# Data lokal hasil runtime
+data/
+logs/
