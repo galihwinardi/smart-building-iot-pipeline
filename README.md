@@ -24,6 +24,9 @@ docker compose up -d --build
 
 # 3. Cek status layanan
 docker compose ps
+
+# 4. Jalankan seluruh 6 pengujian otomatis (opsional)
+python3 tests/run_all_tests.py
 ```
 
 ## Layanan & Alamat
@@ -66,6 +69,8 @@ docker compose ps
 ├── grafana/
 │   ├── provisioning/        # auto-provisioning datasource (read-only) & folder dashboard
 │   └── dashboards/          # 2 dashboard siap pakai (Analytics & Pipeline Monitoring)
+├── tests/
+│   └── run_all_tests.py     # automated test suite untuk 6 aspek pengujian wajib
 └── postgres/
     └── init/
         ├── 01_schema.sql    # skema tabel (dimensi, clean, quarantine, agregasi)

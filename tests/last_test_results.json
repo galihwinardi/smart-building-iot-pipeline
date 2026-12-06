@@ -1,0 +1,180 @@
+{
+  "executed_at_utc": "2026-12-06T16:16:30.368818+00:00",
+  "summary": {
+    "1_functional": true,
+    "2_integration": true,
+    "3_data_quality": true,
+    "4_performance": true,
+    "5_failure_handling": true,
+    "6_security": true
+  },
+  "details": {
+    "1_functional": {
+      "passed": true,
+      "services_checked": 13,
+      "missing_or_down": [],
+      "endpoints": {
+        "airflow_health": 200,
+        "grafana_health": 200,
+        "prometheus_ready": 200,
+        "spark_metrics": 200,
+        "spark_ui": 200,
+        "minio_health": 200
+      },
+      "table_counts": {
+        "dim_sensors": 20,
+        "sensor_readings_clean": 162590,
+        "sensor_quarantine": 13692,
+        "sensor_window_1m": 6019,
+        "sensor_alerts": 286,
+        "weather_hourly": 48,
+        "daily_room_summary": 20,
+        "data_quality_metrics": 1052,
+        "pipeline_notifications": 4
+      }
+    },
+    "2_integration": {
+      "passed": true,
+      "test_event_id": "ca08bef2-70e4-42b7-8407-a3ef24810f46",
+      "clean_row_found": true,
+      "end_to_end_latency_seconds": 15.38,
+      "grafana_postgres_health": "{\"message\":\"Database Connection OK\",\"status\":\"OK\"}",
+      "grafana_prometheus_health": "{\"details\":{\"application\":\"Prometheus\",\"features\":{\"rulerApiEnabled\":false}},\"message\":\"Successfully queried the Prometheus API.\",\"status\":\"OK\"}"
+    },
+    "3_data_quality": {
+      "passed": true,
+      "controlled_cases": {
+        "duplicate": {
+          "expected": "DUPLICATE",
+          "actual": "DUPLICATE",
+          "ok": true
+        },
+        "missing_value": {
+          "expected": "MISSING_VALUE",
+          "actual": "MISSING_VALUE",
+          "ok": true
+        },
+        "invalid_range": {
+          "expected": "INVALID_RANGE",
+          "actual": "INVALID_RANGE",
+          "ok": true
+        },
+        "bad_format": {
+          "expected": "BAD_FORMAT",
+          "actual": "BAD_FORMAT",
+          "ok": true
+        },
+        "unknown_sensor": {
+          "expected": "UNKNOWN_SENSOR",
+          "actual": "UNKNOWN_SENSOR",
+          "ok": true
+        }
+      },
+      "cumulative_quarantine_breakdown": {
+        "MISSING_VALUE": 5332,
+        "INVALID_RANGE": 3451,
+        "DUPLICATE": 3233,
+        "BAD_FORMAT": 1698,
+        "UNKNOWN_SENSOR": 2
+      }
+    },
+    "4_performance": {
+      "passed": true,
+      "streaming_throughput_msg_per_sec": 10.0587,
+      "etl_microbatch_latency_sec": 1.0685,
+      "window_microbatch_latency_sec": 1.5548,
+      "latest_dq_score_pct": 94.48,
+      "postgres_agg_query_ms": 38.6,
+      "postgres_db_size_mb": 52.5147,
+      "latest_batch_records": {
+        "total": 166238,
+        "valid": 153354,
+        "dq_pct": 92.25
+      },
+      "container_resources": {
+        "grafana": {
+          "cpu": "0.02%",
+          "memory": "199.2MiB / 7.748GiB"
+        },
+        "minio": {
+          "cpu": "0.77%",
+          "memory": "88.61MiB / 7.748GiB"
+        },
+        "prometheus": {
+          "cpu": "0.13%",
+          "memory": "37.52MiB / 7.748GiB"
+        },
+        "postgres-exporter": {
+          "cpu": "0.00%",
+          "memory": "13.51MiB / 7.748GiB"
+        },
+        "airflow-webserver": {
+          "cpu": "0.28%",
+          "memory": "751.2MiB / 7.748GiB"
+        },
+        "airflow-scheduler": {
+          "cpu": "2.39%",
+          "memory": "619.7MiB / 7.748GiB"
+        },
+        "spark-streaming": {
+          "cpu": "0.65%",
+          "memory": "1.091GiB / 7.748GiB"
+        },
+        "raw-archiver": {
+          "cpu": "0.08%",
+          "memory": "49.84MiB / 7.748GiB"
+        },
+        "adminer": {
+          "cpu": "0.00%",
+          "memory": "9.473MiB / 7.748GiB"
+        },
+        "postgres": {
+          "cpu": "1.01%",
+          "memory": "110.2MiB / 7.748GiB"
+        },
+        "simulator": {
+          "cpu": "0.36%",
+          "memory": "9.555MiB / 7.748GiB"
+        },
+        "kafka-ui": {
+          "cpu": "0.05%",
+          "memory": "522.5MiB / 7.748GiB"
+        },
+        "kafka": {
+          "cpu": "3.64%",
+          "memory": "680.7MiB / 7.748GiB"
+        }
+      }
+    },
+    "5_failure_handling": {
+      "passed": true,
+      "airflow_transient_retry": "2|success",
+      "airflow_failure_notifications_count": 1,
+      "minio_outage_error_detected_by_archiver": true,
+      "raw_archiver_auto_recovered": true,
+      "minio_health_after_recovery": 200
+    },
+    "6_security": {
+      "passed": true,
+      "postgres_rbac": {
+        "reader_select_ok": true,
+        "reader_delete_denied": true,
+        "reader_insert_denied": true
+      },
+      "ui_unauthenticated_http_codes": {
+        "grafana": 401,
+        "airflow": 401,
+        "kafka_ui": 302
+      },
+      "localhost_only_binding": true,
+      "env_excluded_from_git": true,
+      "leaked_secret_files": [],
+      "non_root_containers": {
+        "simulator": "appuser",
+        "raw-archiver": "appuser",
+        "spark-streaming": "spark",
+        "airflow-webserver": "airflow"
+      }
+    }
+  }
+}
