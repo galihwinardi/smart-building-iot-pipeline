@@ -1,5 +1,5 @@
 {
-  "executed_at_utc": "2026-12-06T16:16:30.368818+00:00",
+  "executed_at_utc": "2026-12-11T08:43:04.132375+00:00",
   "summary": {
     "1_functional": true,
     "2_integration": true,
@@ -23,21 +23,21 @@
       },
       "table_counts": {
         "dim_sensors": 20,
-        "sensor_readings_clean": 162590,
-        "sensor_quarantine": 13692,
-        "sensor_window_1m": 6019,
-        "sensor_alerts": 286,
-        "weather_hourly": 48,
-        "daily_room_summary": 20,
-        "data_quality_metrics": 1052,
-        "pipeline_notifications": 4
+        "sensor_readings_clean": 2055591,
+        "sensor_quarantine": 174660,
+        "sensor_window_1m": 73699,
+        "sensor_alerts": 24794,
+        "weather_hourly": 168,
+        "daily_room_summary": 100,
+        "data_quality_metrics": 14569,
+        "pipeline_notifications": 67
       }
     },
     "2_integration": {
       "passed": true,
-      "test_event_id": "ca08bef2-70e4-42b7-8407-a3ef24810f46",
+      "test_event_id": "d0510ac1-fc49-416a-8a20-77a5549504a4",
       "clean_row_found": true,
-      "end_to_end_latency_seconds": 15.38,
+      "end_to_end_latency_seconds": 13.29,
       "grafana_postgres_health": "{\"message\":\"Database Connection OK\",\"status\":\"OK\"}",
       "grafana_prometheus_health": "{\"details\":{\"application\":\"Prometheus\",\"features\":{\"rulerApiEnabled\":false}},\"message\":\"Successfully queried the Prometheus API.\",\"status\":\"OK\"}"
     },
@@ -71,85 +71,85 @@
         }
       },
       "cumulative_quarantine_breakdown": {
-        "MISSING_VALUE": 5332,
-        "INVALID_RANGE": 3451,
-        "DUPLICATE": 3233,
-        "BAD_FORMAT": 1698,
-        "UNKNOWN_SENSOR": 2
+        "MISSING_VALUE": 66839,
+        "INVALID_RANGE": 44800,
+        "DUPLICATE": 40768,
+        "BAD_FORMAT": 22261,
+        "UNKNOWN_SENSOR": 5
       }
     },
     "4_performance": {
       "passed": true,
-      "streaming_throughput_msg_per_sec": 10.0587,
-      "etl_microbatch_latency_sec": 1.0685,
-      "window_microbatch_latency_sec": 1.5548,
-      "latest_dq_score_pct": 94.48,
-      "postgres_agg_query_ms": 38.6,
-      "postgres_db_size_mb": 52.5147,
+      "streaming_throughput_msg_per_sec": 9.0919,
+      "etl_microbatch_latency_sec": 1.3043,
+      "window_microbatch_latency_sec": 1.4056,
+      "latest_dq_score_pct": 96.88,
+      "postgres_agg_query_ms": 50.77,
+      "postgres_db_size_mb": 569.7647,
       "latest_batch_records": {
-        "total": 166238,
-        "valid": 153354,
-        "dq_pct": 92.25
+        "total": 801,
+        "valid": 735,
+        "dq_pct": 91.76
       },
       "container_resources": {
         "grafana": {
-          "cpu": "0.02%",
-          "memory": "199.2MiB / 7.748GiB"
+          "cpu": "0.13%",
+          "memory": "261.3MiB / 7.748GiB"
         },
         "minio": {
-          "cpu": "0.77%",
-          "memory": "88.61MiB / 7.748GiB"
+          "cpu": "0.06%",
+          "memory": "134MiB / 7.748GiB"
         },
         "prometheus": {
-          "cpu": "0.13%",
-          "memory": "37.52MiB / 7.748GiB"
+          "cpu": "0.59%",
+          "memory": "223.8MiB / 7.748GiB"
         },
         "postgres-exporter": {
           "cpu": "0.00%",
-          "memory": "13.51MiB / 7.748GiB"
+          "memory": "28.67MiB / 7.748GiB"
         },
         "airflow-webserver": {
-          "cpu": "0.28%",
-          "memory": "751.2MiB / 7.748GiB"
+          "cpu": "0.07%",
+          "memory": "817MiB / 7.748GiB"
         },
         "airflow-scheduler": {
-          "cpu": "2.39%",
-          "memory": "619.7MiB / 7.748GiB"
+          "cpu": "1.96%",
+          "memory": "591.2MiB / 7.748GiB"
         },
         "spark-streaming": {
-          "cpu": "0.65%",
-          "memory": "1.091GiB / 7.748GiB"
+          "cpu": "1.46%",
+          "memory": "870.6MiB / 7.748GiB"
         },
         "raw-archiver": {
-          "cpu": "0.08%",
-          "memory": "49.84MiB / 7.748GiB"
+          "cpu": "0.12%",
+          "memory": "37.51MiB / 7.748GiB"
         },
         "adminer": {
           "cpu": "0.00%",
-          "memory": "9.473MiB / 7.748GiB"
+          "memory": "49.65MiB / 7.748GiB"
         },
         "postgres": {
-          "cpu": "1.01%",
-          "memory": "110.2MiB / 7.748GiB"
+          "cpu": "1.14%",
+          "memory": "203.5MiB / 7.748GiB"
         },
         "simulator": {
-          "cpu": "0.36%",
-          "memory": "9.555MiB / 7.748GiB"
+          "cpu": "0.28%",
+          "memory": "28.03MiB / 7.748GiB"
         },
         "kafka-ui": {
-          "cpu": "0.05%",
-          "memory": "522.5MiB / 7.748GiB"
+          "cpu": "0.15%",
+          "memory": "445.6MiB / 7.748GiB"
         },
         "kafka": {
-          "cpu": "3.64%",
-          "memory": "680.7MiB / 7.748GiB"
+          "cpu": "2.85%",
+          "memory": "786MiB / 7.748GiB"
         }
       }
     },
     "5_failure_handling": {
       "passed": true,
       "airflow_transient_retry": "2|success",
-      "airflow_failure_notifications_count": 1,
+      "airflow_failure_notifications_count": 4,
       "minio_outage_error_detected_by_archiver": true,
       "raw_archiver_auto_recovered": true,
       "minio_health_after_recovery": 200

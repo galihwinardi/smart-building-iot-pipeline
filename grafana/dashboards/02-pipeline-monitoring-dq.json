@@ -162,6 +162,11 @@
       "gridPos": { "x": 0, "y": 12, "w": 8, "h": 8 },
       "options": {
         "pieType": "donut",
+        "reduceOptions": {
+          "values": true,
+          "calcs": ["lastNotNull"],
+          "fields": ""
+        },
         "legend": { "displayMode": "table", "placement": "right", "values": ["value", "percent"] }
       },
       "targets": [

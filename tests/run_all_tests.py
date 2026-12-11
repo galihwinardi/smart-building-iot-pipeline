@@ -381,24 +381,31 @@ def test_failure_handling(env: dict) -> dict:
     airflow_retry_ok = (retry_state == "2|success")
     airflow_alert_ok = (int(notif_cnt or "0") >= 1)
 
-    # 5B. Live fault injection: matikan MinIO sementara selama 12 detik, pastikan raw-archiver menahan offset & pulih!
-    since_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    print("  -> Menghentikan container MinIO sementara (simulasi outage storage 12 detik)...")
+    # 5B. Live fault injection: matikan MinIO sementara hingga siklus flush raw-archiver gagal, lalu nyalakan lagi!
+    since_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    print("  -> Menghentikan container MinIO sementara (menunggu raw-archiver mendeteksi gangguan storage)...")
     run_cmd(["docker", "compose", "stop", "minio"])
-    time.sleep(12)
 
-    # Cek log raw-archiver selama MinIO mati (mencatat error & TIDAK commit offset)
-    logs_during_outage = run_cmd(["docker", "logs", "--since", since_ts, "raw-archiver"], check=False).stderr
-    error_logged = ("Gagal upload ke MinIO" in logs_during_outage) or ("Offset TIDAK di-commit" in logs_during_outage)
+    def recent_archiver_logs() -> str:
+        raw = run_cmd(["docker", "logs", "--tail", "40", "raw-archiver"], check=False).stderr
+        return "\n".join(line for line in raw.splitlines() if line[:19] >= since_str)
+
+    error_logged = False
+    for _ in range(18):
+        time.sleep(2)
+        logs_during_outage = recent_archiver_logs()
+        if ("Gagal upload ke MinIO" in logs_during_outage) or ("Offset TIDAK di-commit" in logs_during_outage):
+            error_logged = True
+            break
 
     print("  -> Menyalakan kembali container MinIO (menguji auto-recovery)...")
     run_cmd(["docker", "compose", "start", "minio"])
 
     # Tunggu MinIO healthy & raw-archiver berhasil menyimpan file kembali
     recovered = False
-    for _ in range(15):
+    for _ in range(20):
         time.sleep(3)
-        logs_after = run_cmd(["docker", "logs", "--since", since_ts, "raw-archiver"], check=False).stderr
+        logs_after = recent_archiver_logs()
         if "Tersimpan s3://raw-sensor/" in logs_after:
             recovered = True
             break
@@ -406,7 +413,7 @@ def test_failure_handling(env: dict) -> dict:
     # Pastikan Prometheus kembali melihat MinIO UP
     minio_health_code, _ = http_get("http://127.0.0.1:9000/minio/health/live")
 
-    passed = airflow_retry_ok and airflow_alert_ok and recovered and (minio_health_code == 200)
+    passed = airflow_retry_ok and airflow_alert_ok and error_logged and recovered and (minio_health_code == 200)
     print(f"  -> Airflow auto-retry={airflow_retry_ok} ({retry_state}) | Failure alert DB={airflow_alert_ok} | "
           f"MinIO outage error logged={error_logged} | Auto-recovery={recovered} | "
           f"STATUS: {'PASS' if passed else 'FAIL'}")
