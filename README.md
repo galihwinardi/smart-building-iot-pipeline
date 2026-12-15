@@ -6,8 +6,6 @@ Sistem ini memantau kondisi gedung pintar (suhu, kelembapan, CO₂, dan konsumsi
 dari 20 sensor IoT di 4 lantai, lalu memprosesnya secara **streaming** (real-time) dan
 **batch** (rekap periodik) hingga ditampilkan di dashboard.
 
-> 🚧 Dokumen ini akan dilengkapi seiring tahap pengerjaan.
-
 ## Prasyarat
 
 - Docker Desktop (alokasi memori minimal 8 GB)
